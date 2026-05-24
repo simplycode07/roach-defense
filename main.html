@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CJI Laser Roach Defense</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: #111;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
+
+    canvas {
+      display: block;
+      background:
+        radial-gradient(circle at center, #1d1d1d 0%, #0b0b0b 70%);
+    }
+
+    .ui {
+      position: fixed;
+      top: 15px;
+      left: 15px;
+      z-index: 10;
+      font-size: 20px;
+      line-height: 1.8;
+      text-shadow: 0 0 5px black;
+    }
+
+    .instructions {
+      position: fixed;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.6);
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 15px;
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body>
+  <div class="ui">
+    <div>🪳 Roaches Eliminated: <span id="score">0</span></div>
+    <div>❤️ Integrity: <span id="health">100</span></div>
+  </div>
+
+  <div class="instructions">
+    Move mouse to aim • Hold Left Click to fire eye lasers
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    canvas.width = width;
+    canvas.height = height;
+
+    window.addEventListener('resize', () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      cji.x = width / 2;
+      cji.y = height / 2;
+    });
+
+    const scoreEl = document.getElementById('score');
+    const healthEl = document.getElementById('health');
+
+    const mouse = {
+      x: width / 2,
+      y: height / 2,
+      down: false
+    };
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    window.addEventListener('mousedown', () => mouse.down = true);
+    window.addEventListener('mouseup', () => mouse.down = false);
+
+    const cji = {
+      x: width / 2,
+      y: height / 2,
+      radius: 40
+    };
+
+    let score = 0;
+    let health = 100;
+    let gameOver = false;
+
+    class Cockroach {
+      constructor() {
+        const edge = Math.floor(Math.random() * 4);
+
+        if (edge === 0) {
+          this.x = Math.random() * width;
+          this.y = -40;
+        } else if (edge === 1) {
+          this.x = width + 40;
+          this.y = Math.random() * height;
+        } else if (edge === 2) {
+          this.x = Math.random() * width;
+          this.y = height + 40;
+        } else {
+          this.x = -40;
+          this.y = Math.random() * height;
+        }
+
+        this.radius = 18;
+        this.speed = 1 + Math.random() * 1.8;
+      }
+
+      update() {
+        const dx = cji.x - this.x;
+        const dy = cji.y - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        this.x += (dx / dist) * this.speed;
+        this.y += (dy / dist) * this.speed;
+
+        if (dist < cji.radius + this.radius) {
+          health -= 10;
+          healthEl.textContent = health;
+          this.dead = true;
+
+          if (health <= 0) {
+            gameOver = true;
+          }
+        }
+      }
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        // body
+        ctx.fillStyle = '#5a3416';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // head
+        ctx.beginPath();
+        ctx.arc(0, -18, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // legs
+        ctx.strokeStyle = '#9b6b3f';
+        ctx.lineWidth = 2;
+
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-10, i * 8);
+          ctx.lineTo(-24, i * 12);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(10, i * 8);
+          ctx.lineTo(24, i * 12);
+          ctx.stroke();
+        }
+
+        // antennae
+        ctx.beginPath();
+        ctx.moveTo(-4, -24);
+        ctx.lineTo(-12, -34);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(4, -24);
+        ctx.lineTo(12, -34);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    const cockroaches = [];
+
+    function spawnCockroach() {
+      if (!gameOver) {
+        cockroaches.push(new Cockroach());
+      }
+    }
+
+    setInterval(spawnCockroach, 700);
+
+    function drawCJI() {
+      ctx.save();
+      ctx.translate(cji.x, cji.y);
+
+      const angle = Math.atan2(mouse.y - cji.y, mouse.x - cji.x);
+
+      // robe
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.moveTo(-50, 70);
+      ctx.lineTo(50, 70);
+      ctx.lineTo(30, -10);
+      ctx.lineTo(-30, -10);
+      ctx.closePath();
+      ctx.fill();
+
+      // collar
+      ctx.fillStyle = 'white';
+      ctx.fillRect(-18, -8, 36, 14);
+
+      // face
+      ctx.fillStyle = '#d6a77a';
+      ctx.beginPath();
+      ctx.arc(0, -45, 40, 0, Math.PI * 2);
+      ctx.fill();
+
+      // hair
+      ctx.fillStyle = '#d9d9d9';
+      ctx.beginPath();
+      ctx.arc(0, -55, 42, Math.PI, 0);
+      ctx.fill();
+
+      // eyes
+      const eyeOffsetX = 14;
+      const eyeY = -50;
+
+      ctx.fillStyle = 'black';
+
+      ctx.beginPath();
+      ctx.arc(-eyeOffsetX, eyeY, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(eyeOffsetX, eyeY, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // moustache
+      ctx.strokeStyle = '#444';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-15, -30);
+      ctx.lineTo(15, -30);
+      ctx.stroke();
+
+      // laser eyes
+      if (mouse.down && !gameOver) {
+        const laserLength = 2000;
+
+        const lx = Math.cos(angle) * laserLength;
+        const ly = Math.sin(angle) * laserLength;
+
+        const leftEyeX = -eyeOffsetX;
+        const rightEyeX = eyeOffsetX;
+
+        ctx.strokeStyle = 'rgba(255,0,0,0.95)';
+        ctx.lineWidth = 5;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = 'red';
+
+        ctx.beginPath();
+        ctx.moveTo(leftEyeX, eyeY);
+        ctx.lineTo(leftEyeX + lx, eyeY + ly);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(rightEyeX, eyeY);
+        ctx.lineTo(rightEyeX + lx, eyeY + ly);
+        ctx.stroke();
+
+        // hit detection
+        cockroaches.forEach((roach) => {
+          const dist = distanceToLine(
+            roach.x,
+            roach.y,
+            cji.x,
+            cji.y + eyeY,
+            cji.x + lx,
+            cji.y + eyeY + ly
+          );
+
+          if (dist < 24) {
+            roach.dead = true;
+            score++;
+            scoreEl.textContent = score;
+          }
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function distanceToLine(px, py, x1, y1, x2, y2) {
+      const A = px - x1;
+      const B = py - y1;
+      const C = x2 - x1;
+      const D = y2 - y1;
+
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      const param = dot / lenSq;
+
+      let xx, yy;
+
+      if (param < 0) {
+        xx = x1;
+        yy = y1;
+      } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+      } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+      }
+
+      const dx = px - xx;
+      const dy = py - yy;
+
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function drawBackgroundGrid() {
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.lineWidth = 1;
+
+      for (let x = 0; x < width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+
+      for (let y = 0; y < height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+    }
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, width, height);
+
+      drawBackgroundGrid();
+      drawCJI();
+
+      cockroaches.forEach((roach) => {
+        roach.update();
+        roach.draw();
+      });
+
+      for (let i = cockroaches.length - 1; i >= 0; i--) {
+        if (cockroaches[i].dead) {
+          cockroaches.splice(i, 1);
+        }
+      }
+
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = 'white';
+        ctx.textAlign = 'center';
+
+        ctx.font = 'bold 64px Arial';
+        ctx.fillText('GAME OVER', width / 2, height / 2 - 30);
+
+        ctx.font = '32px Arial';
+        ctx.fillText(
+          `Roaches Eliminated: ${score}`,
+          width / 2,
+          height / 2 + 30
+        );
+
+        ctx.font = '24px Arial';
+        ctx.fillText(
+          'Refresh page to play again',
+          width / 2,
+          height / 2 + 80
+        );
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
